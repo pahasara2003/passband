@@ -1,4 +1,4 @@
-// satdeck's own screens. SatDump supplies the engine, the controls and the data; where things go
+// Passband's own screens. SatDump supplies the engine, the controls and the data; where things go
 // and how they look is decided here.
 #include "kit.h"
 #include "funcube.h"
@@ -1410,7 +1410,7 @@ namespace
         };
         if (sel == 0)
             table(st::settings_user_interface, [&] {
-                row("Theme", "Dark uses satdeck's colours; the others keep SatDump's");
+                row("Theme", "Dark uses Passband's colours; the others keep SatDump's");
                 ImGui::Combo("##theme", &st::selected_theme, st::themes_str.c_str());
             });
         else if (sel == 1)
@@ -1502,7 +1502,7 @@ namespace
     void about(ImVec2 p, ImVec2 s)
     {
         begin_card("##about", "About", p, s, LIME, nullptr, 0);
-        art_satellite(ImGui::GetCursorScreenPos(), ImGui::GetContentRegionAvail(), "Thank you to everyone who contributes to SatDump", "satdeck runs on their work  \u00b7  github.com/SatDump/SatDump");
+        art_satellite(ImGui::GetCursorScreenPos(), ImGui::GetContentRegionAvail(), "Thank you to everyone who contributes to SatDump", "Passband runs on their work  \u00b7  github.com/SatDump/SatDump");
         end_card();
     }
 
@@ -1514,12 +1514,12 @@ namespace
     {
         ImDrawList *l = ImGui::GetWindowDrawList();
         float t = ImGui::GetTime();
-        logo(l, cells(1, 0), "SATDECK", fmodf(t * 5, 40));
+        logo(l, cells(1, 0), "PASSBAND", fmodf(t * 5, 40));
         auto &a = *recorder_app;
         std::vector<const char *> n;
         for (auto &s : names)
             n.push_back(s.c_str());
-        ImGui::SetCursorScreenPos(cells(18, 0));
+        ImGui::SetCursorScreenPos(cells(20, 0));
         float used = 0;
         for (auto &s : names)
             used += ImGui::CalcTextSize(s.c_str()).x + 4 * UW;
@@ -1539,7 +1539,7 @@ namespace
         char clock[32];
         time_t now = time(nullptr);
         strftime(clock, sizeof clock, "%H:%M:%S UTC", gmtime(&now));
-        float x = width - (strlen(clock) + 1) * UW, limit = 18 * UW + used;
+        float x = width - (strlen(clock) + 1) * UW, limit = 20 * UW + used;
         if (x > limit)
             text(l, ImVec2(x, 0), WHITE, clock);
         auto chip = [&](const std::string &s, ImU32 c)
@@ -1780,7 +1780,7 @@ namespace ui
         ImGui::SetNextWindowPos(ImVec2(0, 0));
         ImGui::SetNextWindowSize(s);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::Begin("##satdeck", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
+        ImGui::Begin("##passband", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
         std::vector<std::string> names = {"Receive", "Decode", "Images", "Planes", "SatTrack"};
         for (auto &x : other_apps)

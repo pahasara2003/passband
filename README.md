@@ -1,19 +1,19 @@
-# satdeck
+# Passband
 
 **A satellite ground station in your terminal.** Tune your SDR, watch the waterfall, listen to what is on the air, and decode satellites live, all without leaving the command line.
 
-![Live decoding of the AO-73 satellite in satdeck](docs/satellite.gif)
+![Live decoding of the AO-73 satellite in Passband](docs/satellite.gif)
 
-satdeck runs the real engine of [SatDump](https://github.com/SatDump/SatDump) and gives it a new home: a fast, colourful terminal interface with every radio, decoder, graph and tool in reach.
+Passband runs the real engine of [SatDump](https://github.com/SatDump/SatDump) and gives it a new home: a fast, colourful terminal interface with every radio, decoder, graph and tool in reach.
 
-> satdeck is an independent project built on SatDump. It is not an official SatDump release.
+> Passband is an independent project built on SatDump. It is not an official SatDump release.
 
 ## What you can do
 
 - **See the band**: spectrum, waterfall and constellation, drawn as real pixels in Ghostty and Kitty.
 - **Decode live**: more than 180 signal types from SatDump, including Meteor, NOAA, MetOp, GOES, Elektro-L and FengYun.
 - **Watch a picture arrive**: while a Meteor LRPT signal decodes, its image is drawn line by line beside the spectrum.
-- **Read FUNcube telemetry**: a decoder made for satdeck, for AO-73, EO-88, JO-97 and UKube-1.
+- **Read FUNcube telemetry**: a decoder made for Passband, for AO-73, EO-88, JO-97 and UKube-1.
 - **Listen**: NFM, WFM, AM, DSB, USB, LSB and CW, while everything else keeps running.
 - **Track planes**: aircraft around you on a real map, with a list and every message as it is decoded.
 - **Know what flies over**: the next passes of weather and amateur satellites, where to point, and what to tune to.
@@ -25,12 +25,12 @@ satdeck runs the real engine of [SatDump](https://github.com/SatDump/SatDump) an
 
 | System | How | Tested |
 |---|---|---|
-| Ubuntu 24.04 | Ready-made SatDump package, then build satdeck | Yes |
-| Fedora 44 | Build SatDump, then build satdeck | satdeck yes, SatDump commands come from its guide |
+| Ubuntu 24.04 | Ready-made SatDump package, then build Passband | Yes |
+| Fedora 44 | Build SatDump, then build Passband | Passband yes, SatDump commands come from its guide |
 | Windows 11 | Ubuntu 24.04 inside WSL 2 | Not yet |
 | macOS | Ubuntu 24.04 in a virtual machine | Not yet |
 
-satdeck is a Linux program and needs **SatDump 1.2.2**. Other versions will not work. If you try it on Windows or macOS, please open an issue and say how it went!
+Passband is a Linux program and needs **SatDump 1.2.2**. Other versions will not work. If you try it on Windows or macOS, please open an issue and say how it went!
 
 ### Linux
 
@@ -52,11 +52,11 @@ satdeck is a Linux program and needs **SatDump 1.2.2**. Other versions will not 
    sudo apt install ./satdump_1.2.2_ubuntu_24.04_amd64.deb
    ```
 
-3. Build and install satdeck:
+3. Build and install Passband:
 
    ```bash
-   git clone https://github.com/pahasara2003/satdeck.git
-   cd satdeck
+   git clone https://github.com/pahasara2003/passband.git
+   cd passband
    cmake -S . -B build -G Ninja
    cmake --build build
    sudo cmake --install build
@@ -65,7 +65,7 @@ satdeck is a Linux program and needs **SatDump 1.2.2**. Other versions will not 
 4. Start it:
 
    ```bash
-   satdeck
+   passband
    ```
 
 #### Fedora
@@ -96,7 +96,7 @@ Build SatDump 1.2.2 with the [instructions for your distribution](https://github
 
 ### Windows
 
-satdeck runs inside WSL 2, the Linux system built into Windows 11.
+Passband runs inside WSL 2, the Linux system built into Windows 11.
 
 1. Open PowerShell as administrator, install Ubuntu, and restart if asked:
 
@@ -106,11 +106,11 @@ satdeck runs inside WSL 2, the Linux system built into Windows 11.
 
 2. Open **Ubuntu 24.04** from the Start menu and follow the [Ubuntu steps](#ubuntu-2404).
 
-3. For sharp graphs, install Kitty in Ubuntu and start satdeck from its window. Windows Terminal works too, with coloured blocks instead of pixels.
+3. For sharp graphs, install Kitty in Ubuntu and start Passband from its window. Windows Terminal works too, with coloured blocks instead of pixels.
 
    ```bash
    sudo apt install kitty
-   kitty satdeck
+   kitty passband
    ```
 
 4. To use a USB radio, install [usbipd-win](https://github.com/dorssel/usbipd-win) in PowerShell:
@@ -129,7 +129,7 @@ satdeck runs inside WSL 2, the Linux system built into Windows 11.
 
 ### macOS
 
-satdeck runs in a Linux virtual machine.
+Passband runs in a Linux virtual machine.
 
 1. Install [UTM](https://mac.getutm.app) and create an Ubuntu 24.04 **desktop** machine. Choose the QEMU engine, not Apple Virtualization, so that USB devices can be shared.
 
@@ -140,15 +140,15 @@ satdeck runs in a Linux virtual machine.
    sudo apt install ./satdump_1.2.2_arm64.deb
    ```
 
-3. Install Kitty in Ubuntu for sharp graphs: `sudo apt install kitty`, then `kitty satdeck`.
+3. Install Kitty in Ubuntu for sharp graphs: `sudo apt install kitty`, then `kitty passband`.
 
 4. To use a USB radio, plug it in and choose it from the USB menu of the UTM window.
 
-**If USB sharing gives you trouble** on Windows or macOS, run `rtl_tcp` on the computer that holds an RTL-SDR and choose the RTL-TCP source in satdeck.
+**If USB sharing gives you trouble** on Windows or macOS, run `rtl_tcp` on the computer that holds an RTL-SDR and choose the RTL-TCP source in Passband.
 
 ## Your first signal
 
-1. Plug in your radio and start `satdeck`.
+1. Plug in your radio and start `passband`.
 2. On the **Receive** page, open the source list and choose your radio. No radio yet? Choose **File Source** and open a recording.
 3. Set the frequency: click a digit, then press or hold up or down, scroll, or type. `Enter` lets you type it in MHz.
 4. Press **Start radio**. The spectrum and waterfall come alive.
@@ -156,7 +156,7 @@ satdeck runs in a Linux virtual machine.
 
 ### Listen to something
 
-Open the **Listen** tab, choose a mode and press **Listen**. Then click or drag on the spectrum or waterfall to choose what you hear. FM broadcast stations (WFM) are a great first test. Bandwidth, squelch and volume are in the same tab. WFM plays in mono. If satdeck says the radio's gain is 0, press **Use automatic gain**.
+Open the **Listen** tab, choose a mode and press **Listen**. Then click or drag on the spectrum or waterfall to choose what you hear. FM broadcast stations (WFM) are a great first test. Bandwidth, squelch and volume are in the same tab. WFM plays in mono. If Passband says the radio's gain is 0, press **Use automatic gain**.
 
 ### Decode a satellite live
 
@@ -168,7 +168,7 @@ For **FUNcube** satellites, search for `ao-73`. Tune within about 4 kHz, and the
 
 ![Telemetry from AO-73](docs/telemetry.png)
 
-Values are saved as text along with the raw frames. For JO-97 and UKube-1, satdeck saves messages and raw frames but does not translate the values.
+Values are saved as text along with the raw frames. For JO-97 and UKube-1, Passband saves messages and raw frames but does not translate the values.
 
 ### Decode a recording
 
@@ -179,7 +179,7 @@ On the **Decode** page, work from left to right: choose the signal, the recordin
 You can also do it in one line, as with SatDump:
 
 ```bash
-satdeck PIPELINE LEVEL INPUT OUTPUT [--options]
+passband PIPELINE LEVEL INPUT OUTPUT [--options]
 ```
 
 ### Look at the pictures
@@ -192,7 +192,7 @@ Aircraft announce their position, height and speed on 1090 MHz, and an RTL-SDR c
 
 1. Open the **Planes** page, press **Station** and enter where you are.
 2. Put the antenna by a window or outside. A straight wire about 6.9 cm long already works.
-3. Press **Track planes**. satdeck tunes the radio, and gives it back as it was when you stop.
+3. Press **Track planes**. Passband tunes the radio, and gives it back as it was when you stop.
 
 ![Simulated planes on the Planes page](docs/planes.png)
 
@@ -231,15 +231,15 @@ Open the **Track** tab on the Receive page, update the orbits and choose a satel
 
 Ghostty and Kitty show graphs and pictures as real pixels. Other terminals show coloured blocks. A large window gives the best layout.
 
-- `SATDECK_GRAPHICS=blocks satdeck` always uses blocks. This is handy over a slow SSH connection, since pictures can need about 3 MB per second.
-- `SATDECK_FX=off satdeck` turns off page transitions.
+- `PASSBAND_GRAPHICS=blocks passband` always uses blocks. This is handy over a slow SSH connection, since pictures can need about 3 MB per second.
+- `PASSBAND_FX=off passband` turns off page transitions.
 
 ## Where things are saved
 
-- **Recordings and live decodes**: the folder you started satdeck from, unless you choose others under Settings.
+- **Recordings and live decodes**: the folder you started Passband from, unless you choose others under Settings.
 - **Settings**: `~/.config/satdump`, shared with SatDump.
 - **Map tiles**: `~/.config/satdump/osm_tiles`. You can clear them under Settings.
-- **Log**: `~/.cache/satdeck/satdeck.log`
+- **Log**: `~/.cache/passband/passband.log`
 
 ## If something goes wrong
 
@@ -262,16 +262,16 @@ The tests check the FUNcube decoder, every listening mode and the plane decoder 
 
 | Folder | What is in it |
 |---|---|
-| `src/` | satdeck: interface, terminal drawing, listening, FUNcube and plane decoders, maps |
+| `src/` | Passband: interface, terminal drawing, listening, FUNcube and plane decoders, maps |
 | `meteor/`, `satdump-ui/` | Files copied from SatDump |
 | `tests/` | Tests |
 
 ## Thank you
 
-satdeck exists because of [SatDump](https://github.com/SatDump/SatDump) and everyone who contributes to it. The FUNcube decoder follows the format documented by [gr-satellites](https://github.com/daniestevez/gr-satellites), and the plane decoder follows [The 1090 Megahertz Riddle](https://mode-s.org/1090mhz/). Street maps are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+Passband exists because of [SatDump](https://github.com/SatDump/SatDump) and everyone who contributes to it. The FUNcube decoder follows the format documented by [gr-satellites](https://github.com/daniestevez/gr-satellites), and the plane decoder follows [The 1090 Megahertz Riddle](https://mode-s.org/1090mhz/). Street maps are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 ## License
 
 Copyright (C) 2026 pahasara2003
 
-satdeck is free software under the [GNU General Public License, version 3](LICENSE), the same license as SatDump. You may use, change and share it. If you share a changed version, share its source code under the same license.
+Passband is free software under the [GNU General Public License, version 3](LICENSE), the same license as SatDump. You may use, change and share it. If you share a changed version, share its source code under the same license.

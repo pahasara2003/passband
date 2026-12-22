@@ -1,4 +1,4 @@
-// The building blocks of satdeck's own layout.
+// The building blocks of Passband's own layout.
 #pragma once
 #include "deck.h"
 #include <functional>

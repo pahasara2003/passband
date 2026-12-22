@@ -324,12 +324,11 @@ namespace
         switch (cp)
         {
         case 'A': return 0b111101111101101;
-        case 'C': return 0b111100100100111;
+        case 'B': return 0b110101110101110;
         case 'D': return 0b110101101101110;
-        case 'E': return 0b111100111100111;
-        case 'K': return 0b101101110101101;
+        case 'N': return 0b110101101101101;
+        case 'P': return 0b111101111100100;
         case 'S': return 0b111100111001111;
-        case 'T': return 0b111010010010010;
         }
         return 0;
     }

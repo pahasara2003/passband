@@ -230,12 +230,12 @@ namespace kit
     void splash(float t, bool ready, const std::vector<std::string> &log)
     {
         static const char *BIG[] = {
-            "███████╗ █████╗ ████████╗██████╗ ███████╗ ██████╗██╗  ██╗",
-            "██╔════╝██╔══██╗╚══██╔══╝██╔══██╗██╔════╝██╔════╝██║ ██╔╝",
-            "███████╗███████║   ██║   ██║  ██║█████╗  ██║     █████╔╝ ",
-            "╚════██║██╔══██║   ██║   ██║  ██║██╔══╝  ██║     ██╔═██╗ ",
-            "███████║██║  ██║   ██║   ██████╔╝███████╗╚██████╗██║  ██╗",
-            "╚══════╝╚═╝  ╚═╝   ╚═╝   ╚═════╝ ╚══════╝ ╚═════╝╚═╝  ╚═╝"};
+            "██████╗  █████╗ ███████╗███████╗██████╗  █████╗ ███╗   ██╗██████╗ ",
+            "██╔══██╗██╔══██╗██╔════╝██╔════╝██╔══██╗██╔══██╗████╗  ██║██╔══██╗",
+            "██████╔╝███████║███████╗███████╗██████╔╝███████║██╔██╗ ██║██║  ██║",
+            "██╔═══╝ ██╔══██║╚════██║╚════██║██╔══██╗██╔══██║██║╚██╗██║██║  ██║",
+            "██║     ██║  ██║███████║███████║██████╔╝██║  ██║██║ ╚████║██████╔╝",
+            "╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═══╝╚═════╝ "};
         static const char *SCRAMBLE = "01#%&$*+=<>/\\|";
         ImVec2 s = ImGui::GetIO().DisplaySize;
         int C = s.x / UW, R = s.y / UH;
@@ -249,8 +249,8 @@ namespace kit
             float x = fmodf(h % C + t * (2 + h % 9) * 2, C);
             text(l, cells(floorf(x), (h >> 10) % R), blend(INK, i % 6 ? WHITE : VIOLET, .1f + (h % 9) * .05f), h % 9 > 6 ? "\u2500" : "\u00b7");
         }
-        int x0 = (C - 57) / 2, y0 = R / 2 - 6;
-        if (C >= 60)
+        int x0 = (C - 66) / 2, y0 = R / 2 - 6;
+        if (C >= 69)
             for (int r = 0; r < 6; r++)
             {
                 const char *p = BIG[r];
@@ -272,7 +272,7 @@ namespace kit
                 }
             }
         else
-            logo(l, cells(C / 2 - 7, y0 + 2), "SATDECK", t * 8);
+            logo(l, cells(C / 2 - 8, y0 + 2), "PASSBAND", t * 8);
         const char *sub = "SatDump, in your terminal";
         text(l, cells((C - 25) / 2, y0 + 7), blend(INK, WHITE, (t - .5f) * 2), sub);
         int bar = std::min(57, C - 4), bx = (C - bar) / 2;
@@ -293,7 +293,7 @@ namespace kit
 
     void effects(Frame &f)
     {
-        static const bool off = getenv("SATDECK_FX") && !strcmp(getenv("SATDECK_FX"), "off");
+        static const bool off = getenv("PASSBAND_FX") && !strcmp(getenv("PASSBAND_FX"), "off");
         float t = (ImGui::GetTime() - sweep_from) / .28f;
         if (off || t >= 1.3f)
             return;

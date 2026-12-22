@@ -228,7 +228,7 @@ namespace listen
                 pa_sample_spec f{PA_SAMPLE_S16LE, AUDIO_RATE, 1};
                 pa_buffer_attr b{(uint32_t)-1, AUDIO_RATE / 10 * 2, (uint32_t)-1, (uint32_t)-1, (uint32_t)-1};
                 int err = 0;
-                pa_simple *out = pa_simple_new(nullptr, "satdeck", PA_STREAM_PLAYBACK, nullptr, "Radio", &f, nullptr, &b, &err);
+                pa_simple *out = pa_simple_new(nullptr, "Passband", PA_STREAM_PLAYBACK, nullptr, "Radio", &f, nullptr, &b, &err);
                 if (!out)
                 {
                     logger->error("Could not open the sound output: %s", pa_strerror(err));

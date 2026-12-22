@@ -1,4 +1,4 @@
-// SatDump opens files by running "zenity". satdeck puts itself first in PATH under that name and
+// SatDump opens files by running "zenity". Passband puts itself first in PATH under that name and
 // answers from inside the terminal, so every Open and Save button works without a desktop window.
 #include "kit.h"
 #include "imgui/imgui_stdlib.h"
@@ -92,7 +92,7 @@ namespace picker
 {
     int client(int argc, char **argv)
     {
-        const char *path = getenv("SATDECK_SOCKET");
+        const char *path = getenv("PASSBAND_SOCKET");
         int fd = socket(AF_UNIX, SOCK_STREAM, 0);
         sockaddr_un a{};
         a.sun_family = AF_UNIX;
@@ -116,7 +116,7 @@ namespace picker
     void start(const char *self)
     {
         const char *rt = getenv("XDG_RUNTIME_DIR");
-        run_dir = std::string(rt ? rt : "/tmp") + "/satdeck-gui-" + std::to_string(getpid());
+        run_dir = std::string(rt ? rt : "/tmp") + "/passband-gui-" + std::to_string(getpid());
         std::error_code ec;
         fs::create_directories(run_dir, ec);
         fs::permissions(run_dir, fs::perms::owner_all, ec);
@@ -128,7 +128,7 @@ namespace picker
         server = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
         if (::bind(server, (sockaddr *)&a, sizeof a) || listen(server, 4))
             return;
-        setenv("SATDECK_SOCKET", sock.c_str(), 1);
+        setenv("PASSBAND_SOCKET", sock.c_str(), 1);
         setenv("PATH", (run_dir + ":" + (getenv("PATH") ? getenv("PATH") : "")).c_str(), 1);
         setenv("XDG_SESSION_DESKTOP", "gnome", 1); // otherwise kdialog wins on KDE
         listener = std::thread([] {

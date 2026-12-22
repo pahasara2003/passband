@@ -1,6 +1,6 @@
 #include <algorithm>
 // SatDump calls these through the dynamic linker, so the versions here replace its own:
-// a cell-sized font, the satdeck colours, and marks that read well as text.
+// a cell-sized font, the Passband colours, and marks that read well as text.
 #include "kit.h"
 #include "core/backend.h"
 #include "core/config.h"
@@ -45,7 +45,7 @@ namespace style
             own_colors();
             return;
         }
-        // Any theme picked in Settings keeps its own colours; the default one gets satdeck's.
+        // Any theme picked in Settings keeps its own colours; the default one gets Passband's.
         static auto orig = original<void (*)()>("_ZN5style8setStyleEv");
         orig();
         ImVec4 colors[ImGuiCol_COUNT];

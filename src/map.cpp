@@ -58,7 +58,7 @@ namespace
     bool download(CURL *c, const std::string &url, std::string &to)
     {
         curl_easy_setopt(c, CURLOPT_URL, url.c_str());
-        curl_easy_setopt(c, CURLOPT_USERAGENT, "satdeck");
+        curl_easy_setopt(c, CURLOPT_USERAGENT, "passband");
         curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
         curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 8L);

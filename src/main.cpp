@@ -1,4 +1,4 @@
-// satdeck: SatDump's complete GUI inside a terminal.
+// Passband: SatDump's complete GUI inside a terminal.
 #include "kit.h"
 #include "funcube.h"
 #include "listen.h"
@@ -80,17 +80,17 @@ static void quit_window()
     if (deck::want_quit)
     {
         deck::want_quit = false;
-        ImGui::OpenPopup("Quit satdeck?");
+        ImGui::OpenPopup("Quit Passband?");
     }
     ImVec2 s = ImGui::GetIO().DisplaySize, z(54 * UW, 9 * UH), p(floorf((s.x - z.x) / 2 / UW) * UW, floorf((s.y - z.y) / 2 / UH) * UH);
     ImGui::SetNextWindowPos(p);
     ImGui::SetNextWindowSize(z);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    bool shown = ImGui::BeginPopupModal("Quit satdeck?", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
+    bool shown = ImGui::BeginPopupModal("Quit Passband?", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     ImGui::PopStyleVar();
     if (!shown)
         return;
-    kit::begin_card("##quit", "Quit satdeck?", p, z, kit::ORANGE);
+    kit::begin_card("##quit", "Quit Passband?", p, z, kit::ORANGE);
     kit::gap();
     ImGui::TextUnformatted("Any reception, recording or decoding will stop.");
     kit::gap();
@@ -163,28 +163,28 @@ int main(int argc, char *argv[])
         return picker::client(argc, argv);
     if (argc > 1 && (!strcmp(argv[1], "--help") || !strcmp(argv[1], "-h")))
     {
-        puts("satdeck: SatDump in your terminal\n\n"
-             "  satdeck                                              open the interface\n"
-             "  satdeck --source rtlsdr --start_recorder_device      open it with a radio running\n"
-             "  satdeck PIPELINE LEVEL INPUT OUTPUT [--option value]  decode a file and show it\n\n"
-             "Press F1 inside for keys. Set SATDECK_GRAPHICS=blocks to draw graphs with text blocks.\n"
+        puts("Passband: SatDump in your terminal\n\n"
+             "  passband                                              open the interface\n"
+             "  passband --source rtlsdr --start_recorder_device      open it with a radio running\n"
+             "  passband PIPELINE LEVEL INPUT OUTPUT [--option value]  decode a file and show it\n\n"
+             "Press F1 inside for keys. Set PASSBAND_GRAPHICS=blocks to draw graphs with text blocks.\n"
              "Settings are shared with SatDump in ~/.config/satdump.");
         return 0;
     }
     if (!isatty(0) || !isatty(1))
     {
-        fputs("satdeck needs a terminal.\n", stderr);
+        fputs("Passband needs a terminal.\n", stderr);
         return 1;
     }
     std::error_code ec;
     std::string self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    std::string cache = std::string(getenv("XDG_CACHE_HOME") ? getenv("XDG_CACHE_HOME") : std::string(getenv("HOME")) + "/.cache") + "/satdeck";
+    std::string cache = std::string(getenv("XDG_CACHE_HOME") ? getenv("XDG_CACHE_HOME") : std::string(getenv("HOME")) + "/.cache") + "/passband";
     std::filesystem::create_directories(cache, ec);
     puts("Starting SatDump...");
     fflush(stdout);
     int keep = dup(1);
     // SatDump prints its log to the terminal, which would scribble over the interface.
-    int log = open((cache + "/satdeck.log").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    int log = open((cache + "/passband.log").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
     dup2(log, 1);
     dup2(log, 2);
     close(log);
@@ -212,7 +212,7 @@ int main(int argc, char *argv[])
 
     if (!term::open())
     {
-        dprintf(keep, "satdeck could not set up this terminal.\n");
+        dprintf(keep, "Passband could not set up this terminal.\n");
         return 1;
     }
     style::setStyle();

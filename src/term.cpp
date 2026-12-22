@@ -63,7 +63,7 @@ namespace
         {
             (void)!write(tty, RESTORE, sizeof RESTORE - 1);
             tcsetattr(tty, TCSANOW, &saved);
-            const char m[] = "satdeck crashed. The log is in ~/.cache/satdeck/satdeck.log\r\n";
+            const char m[] = "Passband crashed. The log is in ~/.cache/passband/passband.log\r\n";
             (void)!write(tty, m, sizeof m - 1);
         }
         signal(sig, SIG_DFL);
@@ -117,7 +117,7 @@ namespace
         if (shm_ok)
         {
             static int n = 0;
-            std::string name = "/satdeck-" + std::to_string(getpid()) + "-" + std::to_string(n++);
+            std::string name = "/passband-" + std::to_string(getpid()) + "-" + std::to_string(n++);
             int fd = shm_open(name.c_str(), O_CREAT | O_EXCL | O_RDWR, 0600);
             if (fd >= 0 && posix_fallocate(fd, 0, rgb.size()) == 0)
             {
@@ -429,7 +429,7 @@ namespace term
             signal(s, on_crash);
         signal(SIGWINCH, [](int) { resized = 1; });
         std::string r = ask("\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\\x1b[?1016$p\x1b[c");
-        const char *mode = getenv("SATDECK_GRAPHICS");
+        const char *mode = getenv("PASSBAND_GRAPHICS");
         kitty = r.find("i=31;OK") != std::string::npos && !(mode && !strcmp(mode, "blocks"));
         shm_ok = !getenv("SSH_CONNECTION") && !getenv("SSH_TTY");
         winsize w{};
