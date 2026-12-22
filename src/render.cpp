@@ -230,6 +230,7 @@ namespace
             for (int y = y0; y < y1; y++)
             {
                 float lo = std::max(b.Min.x - .5f, roundf(c.Min.x)), hi = std::min(b.Max.x + .5f, roundf(c.Max.x));
+                float in0 = lo, in1 = hi; // between these every pixel is fully covered
                 for (int i = 0; i < m; i++) // narrow the row to where every edge can still contribute
                 {
                     float rest = e[i].b * (y + .5f) + e[i].c + .5f;
@@ -239,12 +240,18 @@ namespace
                         hi = std::min(hi, -rest / e[i].a + .5f);
                     else if (rest <= 0)
                         hi = lo;
+                    if (e[i].a > 1e-6f)
+                        in0 = std::max(in0, (1 - rest) / e[i].a - .5f);
+                    else if (e[i].a < -1e-6f)
+                        in1 = std::min(in1, (1 - rest) / e[i].a - .5f);
+                    else if (rest < 1)
+                        in1 = in0;
                 }
                 uint32_t *row = &g.px[(size_t)y * g.w];
                 for (int x = std::max(0, (int)floorf(lo)), xe = std::min((int)ceilf(hi), (int)roundf(c.Max.x)); x < xe; x++)
                 {
                     float cov = 1;
-                    for (int i = 0; i < m; i++)
+                    for (int i = 0; i < m && (x < in0 || x > in1); i++)
                         cov = std::min(cov, e[i].a * (x + .5f) + e[i].b * (y + .5f) + e[i].c + .5f);
                     if (cov > 0)
                         row[x] = mix(row[x], col, (uint32_t)(alpha * cov));

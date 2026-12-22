@@ -55,7 +55,7 @@ namespace
         }
     }
 
-    const char RESTORE[] = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[<u\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?2004l\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l";
+    const char RESTORE[] = "\x1b_Ga=d,d=A,q=2\x1b\\\x1b[<u\x1b[?1016l\x1b[?1006l\x1b[?1003l\x1b[?1004l\x1b[?2004l\x1b[?2026l\x1b[0m\x1b[?25h\x1b[?1049l";
 
     void on_crash(int sig)
     {
@@ -264,7 +264,7 @@ namespace
         bool typing = io.WantTextInput && ch >= 32 && ch != 127 && !ctrl && !alt;
         if (k != ImGuiKey_None && !typing)
         {
-            if (event != 2 && event != 3)
+            if (event != 3) // a repeat means the key is still held
                 io.AddKeyEvent(k, true);
             if (event == 3 || event == 0)
                 io.AddKeyEvent(k, false);
@@ -320,6 +320,8 @@ namespace
         case 'Q': k = ImGuiKey_F2; break;
         case 'R': k = ImGuiKey_F3; break;
         case 'Z': key(ImGuiKey_Tab, 1, 0); return;
+        case 'I':
+        case 'O': ImGui::GetIO().AddFocusEvent(fin == 'I'); return; // letting go of a key in another window is never reported
         case '~':
             k = code == 2 ? ImGuiKey_Insert : code == 3 ? ImGuiKey_Delete : code == 5 ? ImGuiKey_PageUp : code == 6 ? ImGuiKey_PageDown : code == 1 || code == 7 ? ImGuiKey_Home : code == 4 || code == 8 ? ImGuiKey_End : code == 11 ? ImGuiKey_F1 : code == 12 ? ImGuiKey_F2 : code == 13 ? ImGuiKey_F3 : ImGuiKey_None;
             break;
@@ -433,7 +435,7 @@ namespace term
         winsize w{};
         ioctl(tty, TIOCGWINSZ, &w);
         pixel_mouse = w.ws_xpixel && (r.find("?1016;1$y") != std::string::npos || r.find("?1016;2$y") != std::string::npos);
-        put(std::string("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[?1003h\x1b[?1006h") + (pixel_mouse ? "\x1b[?1016h" : "") + "\x1b[>27u");
+        put(std::string("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[?1004h\x1b[?1003h\x1b[?1006h") + (pixel_mouse ? "\x1b[?1016h" : "") + "\x1b[>27u");
         size_changed();
         resized = 0;
         return true;

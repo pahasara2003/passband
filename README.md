@@ -15,6 +15,8 @@ satdeck runs the real engine of [SatDump](https://github.com/SatDump/SatDump) an
 - **Watch a picture arrive**: while a Meteor LRPT signal decodes, its image is drawn line by line beside the spectrum.
 - **Read FUNcube telemetry**: a decoder made for satdeck, for AO-73, EO-88, JO-97 and UKube-1.
 - **Listen**: NFM, WFM, AM, DSB, USB, LSB and CW, while everything else keeps running.
+- **Track planes**: aircraft around you on a real map, with a list and every message as it is decoded.
+- **Know what flies over**: the next passes of weather and amateur satellites, where to point, and what to tune to.
 - **Record, track and process**: baseband recording, pass tracking, rotator control, composites, overlays and map projections.
 
 ![Listening to NFM, AM and CW signals](docs/listen.gif)
@@ -39,7 +41,8 @@ satdeck is a Linux program and needs **SatDump 1.2.2**. Other versions will not 
    ```bash
    sudo apt update
    sudo apt install wget git g++ cmake ninja-build pkgconf libpulse-dev libvolk-dev \
-     libfftw3-dev libpng-dev zlib1g-dev libnng-dev libzstd-dev ocl-icd-opencl-dev
+     libfftw3-dev libpng-dev zlib1g-dev libnng-dev libzstd-dev ocl-icd-opencl-dev \
+     libcurl4-openssl-dev
    ```
 
 2. Install SatDump 1.2.2:
@@ -147,13 +150,13 @@ satdeck runs in a Linux virtual machine.
 
 1. Plug in your radio and start `satdeck`.
 2. On the **Receive** page, open the source list and choose your radio. No radio yet? Choose **File Source** and open a recording.
-3. Set the frequency: point at a digit and scroll, or type over it.
+3. Set the frequency: click a digit, then press or hold up or down, scroll, or type. `Enter` lets you type it in MHz.
 4. Press **Start radio**. The spectrum and waterfall come alive.
 5. If the picture is too dark or too bright, change **min** and **max** on the edge of the spectrum, or press **Fit levels to the signal** in the View tab.
 
 ### Listen to something
 
-Open the **Listen** tab, choose a mode and press **Listen**. Then click or drag on the spectrum or waterfall to choose what you hear. FM broadcast stations (WFM) are a great first test. Bandwidth, squelch and volume are in the same tab. WFM plays in mono.
+Open the **Listen** tab, choose a mode and press **Listen**. Then click or drag on the spectrum or waterfall to choose what you hear. FM broadcast stations (WFM) are a great first test. Bandwidth, squelch and volume are in the same tab. WFM plays in mono. If satdeck says the radio's gain is 0, press **Use automatic gain**.
 
 ### Decode a satellite live
 
@@ -183,9 +186,33 @@ satdeck PIPELINE LEVEL INPUT OUTPUT [--options]
 
 Decoded images open on the **Images** page, with SatDump's channels, composites, enhancements, overlays and map projections. Scroll to zoom and drag to move.
 
-### Track passes
+### Track planes
 
-Open the **Track** tab, set your station's position, update the orbits and choose a satellite. Rotator control is there too.
+Aircraft announce their position, height and speed on 1090 MHz, and an RTL-SDR can hear them from far away.
+
+1. Open the **Planes** page, press **Station** and enter where you are.
+2. Put the antenna by a window or outside. A straight wire about 6.9 cm long already works.
+3. Press **Track planes**. satdeck tunes the radio, and gives it back as it was when you stop.
+
+![Simulated planes on the Planes page](docs/planes.png)
+
+Colours show the height. Click a plane on the map or in the list for its details and trail, and press **Follow on the map** to stay with it. The radio needs to receive at least 2.4 MHz at once.
+
+Plane tracking is new and has so far been tested with simulated signals only. If you try it with a real radio, please open an issue and say how it went!
+
+The street map is loaded from [openstreetmap.org](https://www.openstreetmap.org), which therefore sees the area you look at. Press **Offline map** for a simpler map that needs no internet.
+
+### See what flies over
+
+The **SatTrack** page lists the coming passes of Meteor-M2 3 and 4, the ISS, SO-50 and AO-73. Choose one to see its path over the ground and across your sky, the expected signal, and the frequency corrected for Doppler shift. **Tune the radio** sets the radio to it.
+
+![The SatTrack page](docs/sattrack.png)
+
+Press **Station** to set your position and antenna gain, and **Update orbits** every few days. Drag the title of a panel onto another to swap them.
+
+### Follow a satellite automatically
+
+Open the **Track** tab on the Receive page, update the orbits and choose a satellite. Rotator control and automatic recording are there too.
 
 ## Keys
 
@@ -211,6 +238,7 @@ Ghostty and Kitty show graphs and pictures as real pixels. Other terminals show 
 
 - **Recordings and live decodes**: the folder you started satdeck from, unless you choose others under Settings.
 - **Settings**: `~/.config/satdump`, shared with SatDump.
+- **Map tiles**: `~/.config/satdump/osm_tiles`. You can clear them under Settings.
 - **Log**: `~/.cache/satdeck/satdeck.log`
 
 ## If something goes wrong
@@ -218,27 +246,29 @@ Ghostty and Kitty show graphs and pictures as real pixels. Other terminals show 
 - **The radio is not in the list**: close other SDR programs, unplug the radio and plug it in again, then press the refresh button beside the list.
 - **An RTL-SDR will not start**: Linux may be using it as a TV receiver. Run `sudo modprobe -r dvb_usb_rtl28xxu`, then try again.
 - **`cmake` cannot find `SD_INCLUDE` or `SD_CORE`**: SatDump 1.2.2 is not installed, or is in another folder. Use `-DSATDUMP_PREFIX`.
+- **Only static**: raise the gain in the Radio tab and check the antenna. Filters and amplifiers made for satellites block FM broadcast stations.
+- **No planes**: move the antenna higher or to a window. If the list fills but the map stays empty, check your station's position.
 - **No sound**: check that PulseAudio or PipeWire is running, and that Mute is off and Squelch is at its lowest in the Listen tab.
 - **It crashed**: please open an issue with the last lines of the log. Remove your station's position first if it appears there.
 
 ## For developers
 
 ```bash
-cmake --build build --target funcube_test listen_test
+cmake --build build --target funcube_test listen_test adsb_test
 ctest --test-dir build
 ```
 
-The tests check the FUNcube decoder and every listening mode with generated signals. The clips above use a public AO-73 recording from [satellite-recordings](https://github.com/daniestevez/satellite-recordings), mixed with generated NFM, AM and CW stations.
+The tests check the FUNcube decoder, every listening mode and the plane decoder with generated signals. `build/adsb_test planes.s8 51.47 -0.45 60` also writes a recording of simulated planes around a place (8-bit, 2.4 MHz) for the File Source. The clips above use a public AO-73 recording from [satellite-recordings](https://github.com/daniestevez/satellite-recordings), mixed with generated NFM, AM and CW stations.
 
 | Folder | What is in it |
 |---|---|
-| `src/` | satdeck: interface, terminal drawing, listening, FUNcube decoder |
+| `src/` | satdeck: interface, terminal drawing, listening, FUNcube and plane decoders, maps |
 | `meteor/`, `satdump-ui/` | Files copied from SatDump |
 | `tests/` | Tests |
 
 ## Thank you
 
-satdeck exists because of [SatDump](https://github.com/SatDump/SatDump) and everyone who contributes to it. The FUNcube decoder follows the format documented by [gr-satellites](https://github.com/daniestevez/gr-satellites).
+satdeck exists because of [SatDump](https://github.com/SatDump/SatDump) and everyone who contributes to it. The FUNcube decoder follows the format documented by [gr-satellites](https://github.com/daniestevez/gr-satellites), and the plane decoder follows [The 1090 Megahertz Riddle](https://mode-s.org/1090mhz/). Street maps are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 ## License
 

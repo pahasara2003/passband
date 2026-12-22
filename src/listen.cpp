@@ -92,7 +92,7 @@ namespace listen
 
     void Demod::build(const Settings &n)
     {
-        double want = std::min(rate, n.mode == WFM ? 240e3 : 48e3);
+        double want = std::min(rate, n.mode == WFM ? 480e3 : 48e3);
         bool fresh = !ready || want != channel_rate, mode = fresh || n.mode != s.mode;
         if (fresh)
         {
@@ -139,7 +139,7 @@ namespace listen
         base.resize(out);
         float dt = 1 / channel_rate, k_power = 1 - expf(-dt / .02f), k_carrier = 1 - expf(-dt / .15f), k_up = 1 - expf(-dt / .004f), k_down = 1 - expf(-dt / .6f), ramp = dt / .005f;
         float shut = powf(10, (s.squelch - 2) / 10), pass = powf(10, s.squelch / 10);
-        float deviation = channel_rate / (2 * M_PI * s.width[s.mode] * (s.mode == WFM ? .5 : .35));
+        float deviation = channel_rate / (2 * M_PI * (s.mode == WFM ? std::min(s.width[WFM], 180e3f) * .5 : s.width[s.mode] * .35)); // a wide filter must not make stations quieter
         for (int i = 0; i < out; i++)
         {
             lv_32fc_t y;

@@ -2,6 +2,7 @@
 #include "kit.h"
 #include "funcube.h"
 #include "listen.h"
+#include "pages.h"
 #include "common/cli_utils.h"
 #include "common/detect_header.h"
 #include "core/backend.h"
@@ -48,8 +49,9 @@ static void help_window()
     static const char *rows[][2] = {
         {"Alt+1 to Alt+9", "Switch the page"}, {"Arrows", "Move between controls"}, {"Space or Enter", "Press a button, flip a switch, open a list"}, {"Tab", "Next field"}, {"Escape", "Close a list or leave a field"},
         {"F1", "Show or hide this window"}, {"F2", "Show or hide the live image"}, {"F3", "Show or hide the log"}, {"Ctrl+Q", "Quit"}, {"", ""},
-        {"Frequency digit", "Point at it, then scroll, press up or down, or type"}, {"", "Right-click to zero it and everything after it"}, {"Slider", "Ctrl+click to type a value"},
+        {"Frequency digit", "Click it, then press or hold up or down, or type"}, {"", "Left and right choose the digit, Enter types it in MHz"}, {"", "Scroll to change, right-click to zero it and the rest"}, {"Slider", "Ctrl+click to type a value"},
         {"Spectrum", "Double-click to tune there"}, {"", "Drag its lower edge to resize"}, {"", "While listening, click or drag to choose what you hear"}, {"Shift+X and arrows", "Move FFT max (up, down) or min (left, right)"},
+        {"Map", "Scroll to zoom, drag to move, click a plane to choose it"}, {"SatTrack panel title", "Drag it onto another panel to swap the two"},
         {"Picture", "Scroll to zoom, drag to move, double right-click to fit"}, {"Footer message", "Click it to open the log"}};
     ImVec2 s = ImGui::GetIO().DisplaySize, z = ImMin(ImVec2(84 * UW, (IM_ARRAYSIZE(rows) + 4) * UH), s);
     ImVec2 p(floorf((s.x - z.x) / 2 / UW) * UW, floorf((s.y - z.y) / 2 / UH) * UH);
@@ -291,6 +293,7 @@ int main(int argc, char *argv[])
     }
 
     live::stop();
+    radio::track_planes(false); // so its settings are not what the radio starts with next time
     listen::stop();
     satdump::exitMainUI();
     term::close();

@@ -3,12 +3,15 @@
 #include "kit.h"
 #include "funcube.h"
 #include "listen.h"
+#include "adsb.h"
+#include "pages.h"
 #include <any>
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <dlfcn.h>
 #include <fstream>
 #include <functional>
 #include <future>
@@ -27,6 +30,7 @@
 #include "init.h"
 #include "core/opencl.h"
 #include "core/style.h"
+#include "resources.h"
 #include "products/products.h"
 // The screens' state is private in SatDump's classes and has no accessors.
 #define private public
@@ -45,6 +49,7 @@
 #include "imgui_notify/imgui_notify.h"
 #include "notify_logger_sink.h"
 #include "processing.h"
+#include "viewer/image_handler.h"
 #include <algorithm>
 #include <ctime>
 #include <filesystem>
@@ -147,18 +152,23 @@ void widgets::FFTPlot::draw(ImVec2 size)
     if (scale)
     {
         l->AddRectFilled(ImVec2(p.x, bottom), e, ImGui::GetColorU32(ImGuiCol_WindowBg));
-        double step = pow(10, floor(log10(bandwidth / 4)));
-        for (double m : {5., 2., 1.})
-            if (bandwidth / (step * m) >= 3.5 && size.x / (bandwidth / (step * m)) > 12 * UW)
-                step *= m, m = 0;
-        while (size.x / (bandwidth / step) < 12 * UW)
-            step *= 2;
+        // The smallest round step whose labels still have room, with unlabelled ticks between them.
+        double room = bandwidth / size.x * (ImGui::CalcTextSize(mhz(frequency + bandwidth / 2).c_str()).x + 3 * UW);
+        double step = pow(10, floor(log10(room))), lead = step >= room ? 1 : step * 2 >= room ? 2 : step * 5 >= room ? 5 : 10;
+        step *= lead;
+        int parts = lead == 2 ? 4 : 5;
+        for (double k = ceil((frequency - bandwidth / 2) / step * parts), end = (frequency + bandwidth / 2) / step * parts; k < end; k++)
+        {
+            bool major = fmod(k, parts) == 0;
+            float x = x_of(k * step / parts);
+            l->AddRectFilled(ImVec2(x, p.y), ImVec2(x + 1, bottom), IM_COL32(255, 255, 255, major ? 26 : 9));
+            l->AddRectFilled(ImVec2(x, bottom - (major ? .5f : .25f) * UH), ImVec2(x + 1, bottom), IM_COL32(255, 255, 255, major ? 190 : 110));
+        }
         for (double f = ceil((frequency - bandwidth / 2) / step) * step; f < frequency + bandwidth / 2; f += step)
         {
             float x = x_of(f);
             std::string s = mhz(f);
             float tw = ImGui::CalcTextSize(s.c_str()).x;
-            l->AddRectFilled(ImVec2(x, p.y), ImVec2(x + 1, bottom), IM_COL32(255, 255, 255, 16));
             if (x - tw / 2 >= p.x && x + tw / 2 <= e.x)
                 text(l, ImVec2(x - tw / 2, bottom), DIM, s.c_str());
         }
@@ -178,6 +188,78 @@ void widgets::FFTPlot::draw(ImVec2 size)
         }
     deck::mark_graph(l, ImRect(p, ImVec2(e.x, bottom)));
     ImGui::Dummy(size);
+}
+
+// Without a picture yet, SatDump would lay overlays on nothing and warn about every map point.
+void satdump::ImageViewerHandler::updateImage()
+{
+    static auto orig = (void (*)(ImageViewerHandler *))dlsym(RTLD_NEXT, "_ZN7satdump18ImageViewerHandler11updateImageEv");
+    if (select_image_id != 0 || rgb_image.size())
+        orig(this);
+}
+
+// SatDump's waterfall has fewer dots than the screen; this one has a dot for every pixel.
+void widgets::WaterfallPlot::draw(ImVec2 size, bool active)
+{
+    {
+        std::lock_guard<std::mutex> g(work_mtx);
+        if (!texture_id)
+        {
+            texture_id = makeImageTexture();
+            if ((int)palette.size() != resolution)
+                set_palette(colormaps::loadMap(resources::getResourcePath("waterfall/classic.json")), false);
+        }
+        if (active || !raw_img_buffer)
+        {
+            curr_width = std::max(1.f, roundf(size.x / UW * (term::kitty ? term::cell_w : 1)));
+            curr_height = std::max(1.f, roundf(size.y / UH * (term::kitty ? term::cell_h : 2)));
+        }
+        if (!raw_img_buffer || last_curr_width != curr_width || last_curr_height != curr_height)
+        {
+            if (last_curr_width != curr_width) // old lines no longer fit
+            {
+                free(raw_img_buffer);
+                raw_img_buffer = nullptr;
+                last_curr_width = last_curr_height = 0;
+            }
+            need_update = buffer_alloc((size_t)curr_width * curr_height * sizeof(uint32_t));
+        }
+        if (need_update && raw_img_buffer)
+            updateImageTexture(texture_id, raw_img_buffer, curr_width, curr_height);
+        need_update = false;
+    }
+    ImGui::Image((void *)(intptr_t)texture_id, size);
+}
+
+void widgets::WaterfallPlot::push_fft(float *values)
+{
+    std::lock_guard<std::mutex> g(work_mtx);
+    if (!texture_id || !raw_img_buffer || waterfall_i++ % std::max(waterfall_i_mod, 1))
+        return;
+    memmove(raw_img_buffer + curr_width, raw_img_buffer, (size_t)curr_width * (curr_height - 1) * sizeof(uint32_t));
+    double per = (double)fft_size / curr_width;
+    float gain = resolution / std::max(fabsf(scale_max - scale_min), .001f);
+    for (int i = 0; i < curr_width; i++)
+    {
+        float v;
+        if (per <= 1) // fewer values than pixels
+        {
+            double at = ImClamp((i + .5) * per - .5, 0., fft_size - 1.);
+            int k = at, n = std::min(k + 1, fft_size - 1);
+            v = values[k] + (values[n] - values[k]) * (at - k);
+        }
+        else // the average smooths the noise; the peak keeps thin signals visible
+        {
+            int a = i * per, b = std::min(std::max(a + 1, (int)((i + 1) * per)), fft_size);
+            float sum = 0, top = -INFINITY;
+            for (int k = a; k < b; k++)
+                sum += values[k], top = std::max(top, values[k]);
+            v = std::max(sum / (b - a), top - 3);
+        }
+        float c = (v - scale_min) * gain;
+        raw_img_buffer[i] = palette[c > 0 ? (int)std::min(c, resolution - 1.f) : 0]; // also takes care of NaN
+    }
+    need_update = true;
 }
 
 // ---------------------------------------------------------------- pieces shared by the screens
@@ -369,12 +451,17 @@ namespace
         }
     }
 
+    listen::Settings ear;
+
     void radio_card(RecorderApplication &a, ImVec2 p, ImVec2 s)
     {
         begin_card("##radio", "Radio", p, s, LIME, a.is_started ? "running" : "stopped");
         gap();
         if (widgets::FrequencyInput("Hz##mainfreq", &a.frequency_hz))
+        {
             a.set_frequency(a.frequency_hz);
+            ear.offset = 0; // you hear the frequency you set
+        }
         gap();
         ImGui::BeginDisabled(a.is_started);
         ImGui::SetNextItemWidth(-4 * UW);
@@ -451,7 +538,6 @@ namespace
     }
 
     constexpr ImU32 SUN = IM_COL32(255, 214, 0, 255);
-    listen::Settings ear;
     bool ear_on = false, ear_mute = false;
     float ear_volume = .6f;
 
@@ -467,7 +553,6 @@ namespace
         if (!u.is_object())
             return;
         ear.mode = ImClamp(u.value("mode", ear.mode), 0, listen::MODES - 1);
-        ear.offset = u.value("offset", ear.offset);
         ear.squelch = u.value("squelch", ear.squelch);
         ear.deemphasis = u.value("deemphasis", ear.deemphasis);
         ear.pitch = u.value("pitch", ear.pitch);
@@ -490,7 +575,58 @@ namespace
             listen::stop();
         if (want && !listen::running())
             listen::start(a.splitter, rate);
-        config::main_cfg["user"]["listen"] = {{"mode", ear.mode}, {"offset", ear.offset}, {"squelch", ear.squelch}, {"deemphasis", ear.deemphasis}, {"pitch", ear.pitch}, {"volume", ear_volume}, {"width", ear.width}};
+        config::main_cfg["user"]["listen"] = {{"mode", ear.mode}, {"squelch", ear.squelch}, {"deemphasis", ear.deemphasis}, {"pitch", ear.pitch}, {"volume", ear_volume}, {"width", ear.width}};
+    }
+
+    // ---- plane tracking takes the radio over and gives it back as it was
+    struct
+    {
+        bool on = false, ran = false;
+        uint64_t hz = 0, rate = 0;
+        int decimation = 1;
+        nlohmann::json source;
+    } was;
+
+    void give_back(RecorderApplication &a)
+    {
+        adsb::stop();
+        was.on = false;
+        a.stop(); // saves the settings it ran with, so put the old ones back after this
+        try
+        {
+            if (!was.source.is_null())
+                a.source_ptr->set_settings(was.source);
+            if (was.rate && was.rate != a.source_ptr->get_samplerate())
+                a.source_ptr->set_samplerate(was.rate);
+        }
+        catch (std::exception &e)
+        {
+            logger->error("Could not restore the radio's settings: %s", e.what());
+        }
+        a.current_decimation = was.decimation;
+        a.set_frequency(was.hz);
+        auto &all = config::main_cfg["user"]["recorder_sdr_settings"];
+        auto &c = all[a.sources[a.sdr_select_id].name];
+        c = a.source_ptr->get_settings();
+        c["samplerate"] = a.source_ptr->get_samplerate(), c["frequency"] = was.hz, c["xconverter_frequency"] = a.xconverter_frequency, c["decimation"] = was.decimation;
+        config::saveUserConfig();
+        if (was.ran)
+            a.start();
+    }
+
+    void update_planes(RecorderApplication &a)
+    {
+        if (!was.on)
+            return;
+        if (a.is_started && fabs((double)a.frequency_hz - adsb::FREQUENCY) < 1)
+        {
+            if (!adsb::running())
+                adsb::start(a.splitter, a.get_samplerate());
+        }
+        else if (!a.is_started)
+            was.ran = false, give_back(a); // stopped on the Receive page
+        else // tuned to something else there: that is wanted now
+            adsb::stop(), was.on = false;
     }
 
     void page_listen(RecorderApplication &a)
@@ -532,6 +668,20 @@ namespace
                 a.start();
         }
         gap();
+        if (a.is_started && a.source_ptr) // SatDump starts an RTL-SDR with no gain at all, too little for most stations
+        {
+            nlohmann::json j = a.source_ptr->get_settings();
+            if (j.contains("agc") && j.contains("gain") && j["agc"] == false && j["gain"] == 0)
+            {
+                ImGui::TextColored(ImColor(ORANGE), "The radio's gain is 0, so stations are faint.");
+                if (ImGui::Button("Use automatic gain"))
+                {
+                    j["agc"] = true;
+                    a.source_ptr->set_settings(j);
+                }
+                gap();
+            }
+        }
         Roomy r;
         label("Signal");
         bool live = listen::running();
@@ -554,11 +704,12 @@ namespace
             ear_volume = percent / 100, ear_mute = false;
         label("Mute");
         ImGui::Checkbox("##mute", &ear_mute);
-        static const float narrow[listen::MODES] = {5, 50, 3, 1, .8f, .8f, .05f}, broad[listen::MODES] = {40, 220, 20, 20, 10, 10, 2};
+        static const float narrow[listen::MODES] = {5, 50, 3, 1, .8f, .8f, .05f}, broad[listen::MODES] = {40, 400, 20, 20, 10, 10, 2};
         label("Bandwidth");
         float khz = ear.width[ear.mode] / 1000;
-        if (ImGui::SliderFloat("##width", &khz, narrow[ear.mode], broad[ear.mode], ear.mode == listen::CW ? "%.2f kHz" : "%.1f kHz"))
-            ear.width[ear.mode] = ImClamp(khz, narrow[ear.mode], broad[ear.mode]) * 1000;
+        float most = std::min<double>(broad[ear.mode], ImMax(a.get_samplerate() * .9e-3, narrow[ear.mode] * 2.)); // no wider than the radio receives
+        if (ImGui::SliderFloat("##width", &khz, narrow[ear.mode], most, ear.mode == listen::CW ? "%.2f kHz" : "%.1f kHz"))
+            ear.width[ear.mode] = ImClamp(khz, narrow[ear.mode], most) * 1000;
         if (ear.mode == listen::WFM)
         {
             label("De-emphasis");
@@ -1130,6 +1281,18 @@ namespace
             }
     }
 
+    // SatDump shows nothing after "Composite" is chosen until a preset is picked too; start with the first colour one.
+    void first_composite(ViewerHandler *handler)
+    {
+        auto *h = dynamic_cast<ImageViewerHandler *>(handler);
+        if (!h || h->select_image_id != 0 || h->rgb_image.size() || h->rgb_processing || h->select_rgb_presets != -1 || h->rgb_compo_cfg.equation.size() || h->rgb_presets.empty())
+            return;
+        auto colour = std::find_if(h->rgb_presets.begin(), h->rgb_presets.end(), [](auto &c) { return c.second.equation.find(',') != std::string::npos; });
+        h->select_rgb_presets = colour == h->rgb_presets.end() ? 0 : colour - h->rgb_presets.begin();
+        h->rgb_compo_cfg = h->rgb_presets[h->select_rgb_presets].second;
+        h->updateRGB();
+    }
+
     void images(ImVec2 p, ImVec2 s)
     {
         auto &v = *viewer_app;
@@ -1151,7 +1314,10 @@ namespace
         if (v.current_selected_tab == 1)
             v.drawProjectionPanel();
         else if (v.products_and_handlers.size())
+        {
             v.products_and_handlers[v.current_handler_id]->handler->drawMenu();
+            first_composite(v.products_and_handlers[v.current_handler_id]->handler.get());
+        }
         else
         {
             gap();
@@ -1256,11 +1422,7 @@ namespace
             gap();
             ImGui::BeginDisabled(st::tles_are_update);
             if (ImGui::Button("Update satellite orbits now"))
-                ui_thread_pool.push([](int) {
-                    settings::tles_are_update = true;
-                    updateTLEFile(satdump::user_path + "/satdump_tles.txt");
-                    settings::tles_are_update = false;
-                });
+                orbits::update();
             ImGui::EndDisabled();
             time_t last = getValueOrDefault<time_t>(config::main_cfg["user"]["tles_last_updated"], 0);
             char t[60] = "never updated";
@@ -1378,7 +1540,8 @@ namespace
         time_t now = time(nullptr);
         strftime(clock, sizeof clock, "%H:%M:%S UTC", gmtime(&now));
         float x = width - (strlen(clock) + 1) * UW, limit = 18 * UW + used;
-        text(l, ImVec2(x, 0), WHITE, clock);
+        if (x > limit)
+            text(l, ImVec2(x, 0), WHITE, clock);
         auto chip = [&](const std::string &s, ImU32 c)
         {
             float w = ImGui::CalcTextSize(s.c_str()).x;
@@ -1392,6 +1555,11 @@ namespace
             chip("\u25cf Recording", blend(RED, INK, pulse * .6f));
         if (listen::running())
             chip("\u266a " + std::string(listen::names[ear.mode]) + " " + mhz(a.frequency_hz + ear.offset, 4), listen::hearing() ? SUN : DIM);
+        if (adsb::running())
+        {
+            std::lock_guard<std::mutex> g(adsb::mutex());
+            chip(std::to_string(adsb::tracker().planes.size()) + " planes", SKY);
+        }
         if (a.is_processing || processing::is_processing)
             chip(spin() + " Decoding", PINK);
         chip(a.is_started ? "\u25cf " + mhz(a.frequency_hz) + " MHz" : "\u25cb Radio off", a.is_started ? blend(LIME, INK, pulse * .4f) : DIM);
@@ -1490,6 +1658,96 @@ namespace
     }
 }
 
+namespace radio
+{
+    bool tracking_planes() { return was.on; }
+    bool started() { return recorder_app->is_started; }
+    double tuned() { return recorder_app->frequency_hz; }
+    void tune(double hz)
+    {
+        recorder_app->set_frequency(hz);
+        ear.offset = 0;
+    }
+
+    std::string track_planes(bool on)
+    {
+        auto &a = *recorder_app;
+        if (on == was.on)
+            return "";
+        if (!on)
+            return give_back(a), "";
+        if (a.is_processing || a.is_recording || a.vfo_list.size())
+            return "The radio is decoding or recording. Stop that on the Receive page first.";
+        if (!a.source_ptr)
+            return "Choose a radio on the Receive page first.";
+        was = {true, a.is_started, a.frequency_hz, a.source_ptr->get_samplerate(), a.current_decimation, nullptr};
+        ear_on = false;
+        bool file = dynamic_cast<FileSource *>(a.source_ptr.get()); // plays at the rate it was recorded
+        if (a.is_started)
+            a.stop();
+        a.current_decimation = 1;
+        if (!file)
+        {
+            was.source = a.source_ptr->get_settings();
+            for (uint64_t rate : {2400000, 2500000, 3000000, 4000000, 5000000, 6000000, 8000000, 10000000})
+                try
+                {
+                    a.source_ptr->set_samplerate(rate);
+                    break;
+                }
+                catch (std::exception &)
+                {
+                }
+            nlohmann::json j = was.source;
+            if (j.contains("agc") && j.contains("ppm_correction")) // RTL-SDR: these short pulses need all its gain
+            {
+                j["agc"] = false, j["gain"] = 49.6;
+                a.source_ptr->set_settings(j);
+            }
+        }
+        a.set_frequency(adsb::FREQUENCY);
+        a.start();
+        std::string wrong;
+        if (!a.is_started)
+            wrong = "The radio did not start. Is it plugged in, and not in use by another program?";
+        else if (a.get_samplerate() < adsb::MIN_RATE)
+            wrong = "This needs a radio that receives 2.4 MHz at once.";
+        if (wrong.size())
+        {
+            was.ran &= a.is_started;
+            give_back(a);
+        }
+        return wrong;
+    }
+}
+
+namespace station
+{
+    void moved(const orbits::Station &s)
+    {
+        if (auto *t = recorder_app ? recorder_app->tracking_widget : nullptr)
+        {
+            t->qth_lat = s.lat, t->qth_lon = s.lon, t->qth_alt = s.alt;
+            t->object_tracker.setQTH(s.lon, s.lat, s.alt);
+            t->auto_scheduler.setQTH(s.lon, s.lat, s.alt);
+        }
+    }
+}
+
+namespace orbits
+{
+    bool updating() { return settings::tles_are_update; }
+    double updated() { return getValueOrDefault<time_t>(config::main_cfg["user"]["tles_last_updated"], 0); }
+    void update()
+    {
+        ui_thread_pool.push([](int) {
+            settings::tles_are_update = true;
+            updateTLEFile(satdump::user_path + "/satdump_tles.txt");
+            settings::tles_are_update = false;
+        });
+    }
+}
+
 namespace ui
 {
     void init()
@@ -1505,6 +1763,7 @@ namespace ui
 
     void draw()
     {
+        update_planes(*recorder_app);
         update_listen(*recorder_app);
         if (update_ui)
         {
@@ -1523,7 +1782,7 @@ namespace ui
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
         ImGui::Begin("##satdeck", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
-        std::vector<std::string> names = {"Receive", "Decode", "Images"};
+        std::vector<std::string> names = {"Receive", "Decode", "Images", "Planes", "SatTrack"};
         for (auto &x : other_apps)
             names.push_back(x->get_name());
         names.push_back("Settings");
@@ -1538,13 +1797,17 @@ namespace ui
             decode(p, body);
         else if (page == 2)
             images(p, body);
-        else if (page < 3 + extra)
+        else if (page == 3)
+            planes::draw(p, body);
+        else if (page == 4)
+            sattrack::draw(p, body);
+        else if (page < 5 + extra)
         {
             begin_card("##app", names[page].c_str(), p, body, VIOLET, nullptr, 0);
-            other_apps[page - 3]->draw();
+            other_apps[page - 5]->draw();
             end_card();
         }
-        else if (page == 3 + extra)
+        else if (page == 5 + extra)
             settings_page(p, body);
         else
             about(p, body);
@@ -1553,6 +1816,7 @@ namespace ui
         ImGui::End();
         if (log_open)
             log_window();
+        station::dialog();
         toasts();
     }
 }

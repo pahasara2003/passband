@@ -5,6 +5,7 @@
 #include "core/backend.h"
 #include "core/config.h"
 #include "core/style.h"
+#include "common/widgets/frequency_input.h"
 #include <dlfcn.h>
 
 namespace deck
@@ -366,4 +367,143 @@ extern "C"
     }
     void _ZN7widgets19ConstellationViewer4drawEv(void *self) { constellation("_ZN7widgets19ConstellationViewer4drawEv", self); }
     void _ZN7widgets24ConstellationViewerDVBS24drawEv(void *self) { constellation("_ZN7widgets24ConstellationViewerDVBS24drawEv", self); }
+}
+
+namespace widgets
+{
+    // One item with one selected digit. SatDump makes two buttons per digit, so the arrow keys also moved
+    // the keyboard focus and the next press changed another digit.
+    bool FrequencyInput(const char *label, uint64_t *hz, float, bool wheel)
+    {
+        static ImGuiID typing = 0, clicked = 0, back = 0;
+        static bool opening = false;
+        ImGuiContext &g = *GImGui;
+        ImGui::PushID(label);
+        ImGuiID id = ImGui::GetID("digits");
+        std::string unit(label, strcspn(label, "#"));
+        if (typing == id)
+        {
+            double mhz = *hz / 1e6;
+            if (opening)
+                ImGui::SetKeyboardFocusHere();
+            ImGui::SetNextItemWidth(18 * UW);
+            bool done = ImGui::InputDouble("##mhz", &mhz, 0, 0, "%.6f", ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            if (done || (!opening && !ImGui::IsItemActive()))
+                typing = 0, back = done || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ? id : 0;
+            opening = false;
+            ImGui::SameLine();
+            ImGui::TextDisabled("MHz, then Enter");
+            ImGui::Dummy(ImVec2(0, UH)); // as tall as the digits, so nothing below moves
+            ImGui::PopID();
+            if (!done || mhz < 0 || mhz > 1e6)
+                return false;
+            *hz = llround(mhz * 1e6);
+            return true;
+        }
+
+        float size = style::bigFont->FontSize;
+        ImVec2 dot = style::bigFont->CalcTextSizeA(size, FLT_MAX, 0, "."), digit = style::bigFont->CalcTextSizeA(size, FLT_MAX, 0, "0");
+        ImVec2 at = ImGui::GetCursorScreenPos() + ImVec2(1, 0);
+        ImRect box(at, at + ImVec2(digit.x * 12 + dot.x * 3, digit.y));
+        auto left = [&](int i) { return at.x + (11 - i) * digit.x + (11 - i) / 3 * dot.x; };
+        int &sel = *ImGui::GetStateStorage()->GetIntRef(id, 6);
+        auto pick = [&] {
+            for (int i = 11; i >= 0; i--)
+                if (g.IO.MousePos.x < left(i) + digit.x || i == 0)
+                    return sel = i;
+            return sel;
+        };
+
+        ImGui::ItemSize(box, 0);
+        bool added = ImGui::ItemAdd(box, id), hovered = false, held = false;
+        if (back == id) // after typing, the arrow keys work on the digits again
+            ImGui::SetFocusID(id, g.CurrentWindow), clicked = id, back = 0;
+        bool pressed = added && ImGui::ButtonBehavior(box, id, &hovered, &held, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_PressedOnClick);
+        hovered = hovered && !g.NavDisableMouseHover;
+        if (hovered && (g.IO.MouseDelta.x || g.IO.MouseDelta.y || g.IO.MouseWheel || ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1)))
+            pick();
+        if (pressed && ImGui::IsMouseClicked(0))
+            clicked = id, pressed = false;
+        if (clicked == id && g.NavId != id)
+            clicked = 0;
+        bool active = hovered || (g.NavId == id && g.NavWindow == g.CurrentWindow && (clicked == id || !g.NavDisableHighlight));
+
+        int64_t place = 1, change = 0;
+        for (int i = 0; i < sel; i++)
+            place *= 10;
+        if (active)
+        {
+            for (ImGuiKey k : {ImGuiKey_UpArrow, ImGuiKey_DownArrow, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_Enter, ImGuiKey_KeypadEnter})
+                ImGui::SetKeyOwner(k, id);
+            change += place * (ImGui::IsKeyPressed(ImGuiKey_UpArrow, id, ImGuiInputFlags_Repeat) - ImGui::IsKeyPressed(ImGuiKey_DownArrow, id, ImGuiInputFlags_Repeat));
+            if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, id, ImGuiInputFlags_Repeat) || ImGui::IsKeyPressed(ImGuiKey_Backspace))
+                sel = std::min(sel + 1, 11);
+            if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, id, ImGuiInputFlags_Repeat))
+                sel = std::max(sel - 1, 0);
+            if (ImGui::IsKeyPressed(ImGuiKey_Enter, id) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, id))
+                pressed = true;
+            for (ImWchar c : g.IO.InputQueueCharacters)
+                if (c >= '0' && c <= '9')
+                {
+                    change += place * (c - '0' - (int64_t)((*hz + change) / place % 10));
+                    if (sel)
+                        sel--, place /= 10;
+                }
+        }
+        if (hovered && wheel && g.WheelingWindowReleaseTimer == 0)
+        {
+            ImGui::SetKeyOwner(ImGuiKey_MouseWheelY, id);
+            change += (int64_t)g.IO.MouseWheel * place;
+        }
+        if (hovered && ImGui::IsMouseClicked(1))
+            change = -(int64_t)(*hz % (place * 10));
+
+        ImDrawList *l = ImGui::GetWindowDrawList();
+        uint64_t p10 = 100000000000ull;
+        bool started = false;
+        for (int i = 11; i >= 0; i--, p10 /= 10)
+        {
+            char t[2] = {(char)('0' + *hz / p10 % 10), 0};
+            started |= t[0] != '0';
+            ImU32 col = ImGui::GetColorU32(started ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+            ImVec2 p(left(i), at.y);
+            if (active && i == sel)
+                l->AddRectFilled(p, p + digit, style::theme.freq_highlight);
+            l->AddText(style::bigFont, size, p, col, t);
+            if (i % 3 == 0 && i)
+                l->AddText(style::bigFont, size, p + ImVec2(digit.x, 0), col, ".");
+        }
+        ImGui::SetCursorScreenPos(ImVec2(box.Max.x + 5, at.y + UH));
+        if (ImGui::Button(unit.c_str()) || pressed)
+            typing = id, opening = true;
+        ImGui::PopID();
+        if (!change || (int64_t)*hz + change < 0 || *hz + change > 1000000000000ull)
+            return false;
+        *hz += change;
+        return true;
+    }
+}
+
+// SatDump turns on the RTL-SDR's automatic gain and then sends a fixed gain, which turns it off again.
+extern "C"
+{
+    static bool rtl_auto = false;
+    static int rtl(const char *name, void *dev, int v)
+    {
+        static void *lib = [] {
+            void *h = nullptr;
+            for (const char *so : {"librtlsdr.so.2", "librtlsdr.so.0", "librtlsdr.so"})
+                if (!h)
+                    h = dlopen(so, RTLD_LAZY | RTLD_NOLOAD);
+            return h;
+        }();
+        auto f = lib ? (int (*)(void *, int))dlsym(lib, name) : nullptr;
+        return f ? f(dev, v) : -1;
+    }
+    int rtlsdr_set_tuner_gain_mode(void *dev, int manual)
+    {
+        rtl_auto = !manual;
+        return rtl("rtlsdr_set_tuner_gain_mode", dev, manual);
+    }
+    int rtlsdr_set_tuner_gain(void *dev, int gain) { return rtl_auto ? 0 : rtl("rtlsdr_set_tuner_gain", dev, gain); }
 }

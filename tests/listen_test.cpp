@@ -79,6 +79,18 @@ int main()
             check(r.seconds <= 1.001 && r.seconds > (m == CW ? .92 : .97), "wrong amount of sound"); // filters fill once at the start
             check(took < .5, "too slow for live use");
         }
+    { // a wider WFM filter has to let more through without changing the loudness
+        Settings s;
+        s.mode = WFM;
+        auto quiet = signal(WFM, 2048000, 0, .5, 0, .01), in = signal(WFM, 2048000, 0, .5, .1, .0005);
+        float narrow = run(s, 2048000, quiet, 1000).level, loud = run(s, 2048000, in, 1000).loud;
+        s.width[WFM] = 400000;
+        float wide = run(s, 2048000, quiet, 1000).level;
+        Result r = run(s, 2048000, in, 1000);
+        printf("WFM 400 kHz lets %.1f dB more noise through than 180 kHz, amplitude %.2f and %.2f\n", wide - narrow, loud, r.loud);
+        check(fabs(wide - narrow - 10 * log10(400 / 180.)) < .6, "WFM is not as wide as asked");
+        check(fabs(r.loud / loud - 1) < .05 && r.clean > 25, "WFM width changes the sound");
+    }
     // The other sideband has to stay silent.
     for (int m : {USB, LSB})
     {
