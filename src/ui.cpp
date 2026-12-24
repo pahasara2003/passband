@@ -1140,6 +1140,8 @@ namespace
                 std::lock_guard<std::mutex> g(*processing::ui_call_list_mutex);
                 mods = *processing::ui_call_list;
             }
+            if (right > 0 && mods.size() > 1 && !telemetry_shown()) // the decoders only need a column; the picture gets the rest
+                right = s.x - 56 * UW;
             text(ImGui::GetWindowDrawList(), p + cells(2, 0), LIME, (spin() + "  Decoding. The pictures open when it finishes.").c_str());
             if (mods.size())
             {
